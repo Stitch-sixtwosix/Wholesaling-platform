@@ -16,7 +16,7 @@ export async function login(formData: FormData) {
   }
 
   // Only allow internal redirect targets.
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  redirect(next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/");
 }
 
 // Registration creates a brand-new ORGANIZATION and makes the registrant its

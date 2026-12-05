@@ -159,7 +159,9 @@ prisma/
 | Acquisitions Manager | maya@wholesaleos.com | acq123 |
 | Dispositions Manager | devon@wholesaleos.com | dispo123 |
 
-> Change these and set a strong `SESSION_SECRET` before any real deployment.
+> These passwords are only used by the throwaway SQLite demo. When the seed runs
+> against a real (Postgres) database it uses `SEED_PASSWORD` if set, otherwise a
+> random password printed in the build log. Always set a strong `SESSION_SECRET`.
 
 ## Roadmap / extension points
 
