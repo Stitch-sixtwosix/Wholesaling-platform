@@ -20,6 +20,20 @@ export async function createTask(formData: FormData) {
   const title = str(formData.get("title"));
   if (!title) throw new Error("Title is required");
 
+  // Linked records must belong to this organization (ids come from the form and can be edited).
+  const leadId = str(formData.get("leadId"));
+  const dealId = str(formData.get("dealId"));
+  const ownerId = str(formData.get("ownerId"));
+  if (leadId && !(await prisma.lead.findFirst({ where: { id: leadId, orgId }, select: { id: true } }))) {
+    throw new Error("Lead not found");
+  }
+  if (dealId && !(await prisma.deal.findFirst({ where: { id: dealId, orgId }, select: { id: true } }))) {
+    throw new Error("Deal not found");
+  }
+  if (ownerId && !(await prisma.user.findFirst({ where: { id: ownerId, orgId }, select: { id: true } }))) {
+    throw new Error("Owner not found");
+  }
+
   await prisma.task.create({
     data: {
       orgId,
@@ -28,9 +42,9 @@ export async function createTask(formData: FormData) {
       priority: str(formData.get("priority")) ?? "medium",
       status: str(formData.get("status")) ?? "open",
       dueDate: dateOf(formData.get("dueDate")),
-      leadId: str(formData.get("leadId")),
-      dealId: str(formData.get("dealId")),
-      ownerId: str(formData.get("ownerId")),
+      leadId,
+      dealId,
+      ownerId,
     },
   });
 

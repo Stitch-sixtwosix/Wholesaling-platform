@@ -10,6 +10,13 @@ export async function middleware(req: NextRequest) {
   // Public contract signing — sellers sign via an unguessable link, no login.
   if (pathname.startsWith("/sign")) return NextResponse.next();
 
+  // Sent by requireUser() when the account behind a still-valid cookie was deactivated or deleted.
+  if (pathname === "/login" && req.nextUrl.searchParams.has("signedout")) {
+    const res = NextResponse.next();
+    res.cookies.delete(SESSION_COOKIE);
+    return res;
+  }
+
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   const session = token ? await verifySession(token, sessionSecret()) : null;
 

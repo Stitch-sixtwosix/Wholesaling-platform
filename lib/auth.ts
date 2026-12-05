@@ -34,12 +34,31 @@ export async function authenticate(email: string, password: string): Promise<Ses
 export async function getSession(): Promise<SessionData | null> {
   const token = cookies().get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  return verifySession(token, sessionSecret());
+  const session = await verifySession(token, sessionSecret());
+  if (!session) return null;
+  // Sessions are stateless cookies, so re-check the account: a deactivated or deleted
+  // user is signed out at once, and a role or organization change applies immediately.
+  const user = await prisma.user.findUnique({
+    where: { id: session.uid },
+    select: { active: true, role: true, orgId: true },
+  });
+  if (!user) {
+    // The throwaway SQLite demo keeps a separate copy per server instance, so an
+    // account registered on another instance may be missing here: keep it signed in.
+    return (process.env.DATABASE_URL || "").startsWith("file:") ? session : null;
+  }
+  if (!user.active) return null;
+  return { ...session, role: user.role, orgId: user.orgId };
 }
 
 export async function requireUser(): Promise<SessionData> {
   const session = await getSession();
-  if (!session) redirect("/login");
+  if (!session) {
+    // A cookie that still verifies but whose account was deactivated or deleted would
+    // bounce between /login and / in the middleware, so ask it to clear the cookie.
+    const hasCookie = !!cookies().get(SESSION_COOKIE)?.value;
+    redirect(hasCookie ? "/login?signedout=1" : "/login");
+  }
   return session;
 }
 

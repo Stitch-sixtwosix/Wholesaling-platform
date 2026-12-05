@@ -188,7 +188,7 @@ export default async function DealFinderPage({
                       {l.beds != null && ` · ${l.beds}bd`}
                       {l.baths != null && `/${l.baths}ba`}
                       {l.sqft != null && ` · ${l.sqft.toLocaleString()} sqft`}
-                      {l.url && (
+                      {l.url && /^https?:\/\//i.test(l.url) && (
                         <>
                           {" · "}
                           <a href={l.url} target="_blank" rel="noreferrer" className="text-brand-600 hover:underline">
