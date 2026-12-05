@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { randomBytes } from "node:crypto";
 import { hashPassword } from "../lib/password";
 
 const prisma = new PrismaClient();
@@ -12,6 +13,19 @@ function daysFromNow(n: number): Date {
   const d = new Date();
   d.setDate(d.getDate() + n);
   return d;
+}
+
+// The demo passwords below are published in the README. They are only used for
+// the throwaway SQLite demo (or when SEED_DEMO_PASSWORDS=true). A real database
+// gets SEED_PASSWORD if set, otherwise a random password printed once here.
+const isThrowawayDemo =
+  (process.env.DATABASE_URL || "").startsWith("file:") || process.env.SEED_DEMO_PASSWORDS === "true";
+const generatedPasswords: string[] = [];
+function seedPassword(demo: string, email: string): string {
+  if (isThrowawayDemo) return demo;
+  const pw = process.env.SEED_PASSWORD || randomBytes(12).toString("base64url");
+  generatedPasswords.push(`${email}: ${process.env.SEED_PASSWORD ? "(SEED_PASSWORD)" : pw}`);
+  return pw;
 }
 
 async function main() {
@@ -54,7 +68,7 @@ async function main() {
       name: "Jordan Pierce",
       email: "jordan@wholesaleos.com",
       role: "admin",
-      passwordHash: hashPassword("admin123"),
+      passwordHash: hashPassword(seedPassword("admin123", "jordan@wholesaleos.com")),
     },
   });
   const acq = await prisma.user.create({
@@ -63,7 +77,7 @@ async function main() {
       name: "Maya Chen",
       email: "maya@wholesaleos.com",
       role: "acquisitions",
-      passwordHash: hashPassword("acq123"),
+      passwordHash: hashPassword(seedPassword("acq123", "maya@wholesaleos.com")),
     },
   });
   const dispo = await prisma.user.create({
@@ -72,7 +86,7 @@ async function main() {
       name: "Devon Brooks",
       email: "devon@wholesaleos.com",
       role: "dispositions",
-      passwordHash: hashPassword("dispo123"),
+      passwordHash: hashPassword(seedPassword("dispo123", "devon@wholesaleos.com")),
     },
   });
 
@@ -272,6 +286,10 @@ async function main() {
   console.log(`  ${await prisma.campaign.count()} campaigns`);
   console.log(`  ${await prisma.contract.count()} contracts`);
   console.log(`  ${await prisma.task.count()} tasks`);
+  if (generatedPasswords.length) {
+    console.log("Seeded logins (change them after first sign-in):");
+    for (const line of generatedPasswords) console.log("  " + line);
+  }
 }
 
 main()

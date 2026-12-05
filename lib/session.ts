@@ -15,8 +15,37 @@ export const SESSION_COOKIE = "wos_session";
 
 const encoder = new TextEncoder();
 
+// The well-known fallback below is published in this repository, so anyone could
+// forge a session with it. It is only used when no server-side secret exists at
+// all (local dev and the throwaway SQLite demo). On a real deployment, set
+// SESSION_SECRET; until then, the Postgres connection string (server-only and
+// never sent to browsers) signs sessions instead of the public fallback.
+const PUBLIC_DEV_SECRET = "dev-insecure-secret-change-me-in-production";
+let warned = false;
+
 export function sessionSecret(): string {
-  return process.env.SESSION_SECRET || "dev-insecure-secret-change-me-in-production";
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  // Static references (not process.env[name]) so the Edge middleware bundle can read them.
+  const candidates: [string, string | undefined][] = [
+    ["DATABASE_URL", process.env.DATABASE_URL],
+    ["POSTGRES_PRISMA_URL", process.env.POSTGRES_PRISMA_URL],
+    ["POSTGRES_URL", process.env.POSTGRES_URL],
+    ["STORAGE_URL", process.env.STORAGE_URL],
+  ];
+  for (const [name, v] of candidates) {
+    if (v && /^postgres(ql)?:\/\//.test(v)) {
+      if (!warned) {
+        warned = true;
+        console.warn(`SESSION_SECRET is not set; signing sessions with ${name}. Set SESSION_SECRET to a long random string.`);
+      }
+      return "db-derived:" + v;
+    }
+  }
+  if (!warned && process.env.NODE_ENV === "production") {
+    warned = true;
+    console.warn("SESSION_SECRET is not set and no Postgres URL was found; using the public development secret. Set SESSION_SECRET.");
+  }
+  return PUBLIC_DEV_SECRET;
 }
 
 function b64urlFromBytes(bytes: Uint8Array): string {
